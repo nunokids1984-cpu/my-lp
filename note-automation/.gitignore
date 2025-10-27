@@ -1,0 +1,25 @@
+# Environment variables
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Generated articles
+output/*.md
+
+# Data
+data/articles.json
+data/topics.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
