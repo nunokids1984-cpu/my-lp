@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ギターメトロノーム</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="メトロノーム">
+<meta name="theme-color" content="#121212">
+<style>
+    * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+    }
+    html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #121212;
+        color: #F5E6D3;
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", Roboto, sans-serif;
+        overscroll-behavior: none;
+        touch-action: manipulation;
+    }
+    body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+        padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    }
+    .app {
+        width: 100%;
+        max-width: 420px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 22px;
+    }
+    h1 {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: #FFB300;
+        margin: 4px 0 0;
+        letter-spacing: 0.05em;
+    }
+
+    /* BPM display */
+    .bpm-section {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+    }
+    .bpm-btn {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        border: none;
+        background: #2A2A2A;
+        color: #F5E6D3;
+        font-size: 1.4rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .bpm-btn:active {
+        background: #3A3A3A;
+    }
+    .bpm-display {
+        text-align: center;
+        min-width: 150px;
+    }
+    .bpm-number {
+        font-size: 4.2rem;
+        font-weight: 700;
+        color: #FFB300;
+        line-height: 1;
+    }
+    .bpm-label {
+        font-size: 0.85rem;
+        color: #9A8B7A;
+        margin-top: 2px;
+    }
+    input[type="range"].bpm-slider {
+        width: 100%;
+        accent-color: #FFB300;
+        margin: 0;
+    }
+
+    /* Beat indicator */
+    .beat-row {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        min-height: 28px;
+    }
+    .beat-dot {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #2A2A2A;
+        border: 2px solid #3A3A3A;
+        transition: background 0.05s, transform 0.05s;
+    }
+    .beat-dot.accent {
+        border-color: #FF6347;
+    }
+    .beat-dot.active {
+        background: #FFB300;
+        transform: scale(1.25);
+    }
+    .beat-dot.accent.active {
+        background: #FF6347;
+    }
+
+    /* Play button */
+    .play-btn {
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        border: none;
+        background: #20B2AA;
+        color: #121212;
+        font-size: 2.2rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 6px 18px rgba(32,178,170,0.35);
+    }
+    .play-btn.playing {
+        background: #FF6347;
+        box-shadow: 0 6px 18px rgba(255,99,71,0.35);
+    }
+    .play-btn:active {
+        transform: scale(0.96);
+    }
+
+    .tap-btn {
+        width: 100%;
+        padding: 14px;
+        border-radius: 12px;
+        border: 1px solid #3A3A3A;
+        background: #1E1E1E;
+        color: #F5E6D3;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+    .tap-btn:active {
+        background: #2A2A2A;
+    }
+
+    /* Settings */
+    .settings {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        background: #1A1A1A;
+        border-radius: 14px;
+        padding: 18px;
+    }
+    .setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .setting-label {
+        font-size: 0.9rem;
+        color: #C9B79C;
+        white-space: nowrap;
+    }
+    .stepper {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .stepper button {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: none;
+        background: #2A2A2A;
+        color: #F5E6D3;
+        font-size: 1.1rem;
+    }
+    .stepper span {
+        min-width: 28px;
+        text-align: center;
+        font-weight: 700;
+    }
+    .segmented {
+        display: flex;
+        background: #2A2A2A;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    .segmented button {
+        border: none;
+        background: transparent;
+        color: #C9B79C;
+        padding: 8px 12px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+    .segmented button.selected {
+        background: #FFB300;
+        color: #121212;
+    }
+    input[type="range"].volume-slider {
+        flex: 1;
+        accent-color: #20B2AA;
+    }
+
+    footer {
+        font-size: 0.75rem;
+        color: #5A5042;
+        text-align: center;
+        margin-top: auto;
+        padding-top: 10px;
+    }
+</style>
+</head>
+<body>
+<div class="app">
+    <h1>🎸 ギターメトロノーム</h1>
+
+    <div class="beat-row" id="beatRow"></div>
+
+    <div class="bpm-section">
+        <button class="bpm-btn" id="bpmMinus5">-5</button>
+        <div class="bpm-display">
+            <div class="bpm-number" id="bpmNumber">120</div>
+            <div class="bpm-label">BPM</div>
+        </div>
+        <button class="bpm-btn" id="bpmPlus5">+5</button>
+    </div>
+
+    <input type="range" class="bpm-slider" id="bpmSlider" min="30" max="300" value="120">
+
+    <button class="play-btn" id="playBtn" aria-label="再生・停止">▶</button>
+
+    <button class="tap-btn" id="tapBtn">タップでテンポ設定</button>
+
+    <div class="settings">
+        <div class="setting-row">
+            <span class="setting-label">拍子（1拍目を強調）</span>
+            <div class="stepper">
+                <button id="beatsMinus">-</button>
+                <span id="beatsValue">4</span>
+                <button id="beatsPlus">+</button>
+            </div>
+        </div>
+        <div class="setting-row">
+            <span class="setting-label">分割</span>
+            <div class="segmented" id="subdivisionGroup">
+                <button data-value="1" class="selected">♩</button>
+                <button data-value="2">8分</button>
+                <button data-value="3">3連</button>
+                <button data-value="4">16分</button>
+            </div>
+        </div>
+        <div class="setting-row">
+            <span class="setting-label">音量</span>
+            <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.05" value="0.6">
+        </div>
+    </div>
+
+    <footer>画面下部から共有 → 「ホーム画面に追加」でアプリのように起動できます</footer>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    var bpm = 120;
+    var beatsPerMeasure = 4;
+    var subdivision = 1;
+    var volume = 0.6;
+
+    var isPlaying = false;
+    var audioCtx = null;
+    var wakeLock = null;
+
+    var currentBeat = 0;
+    var currentSub = 0;
+    var nextNoteTime = 0.0;
+    var lookahead = 25.0; // ms
+    var scheduleAheadTime = 0.1; // sec
+    var timerID = null;
+    var notesInQueue = [];
+
+    var bpmNumberEl = document.getElementById('bpmNumber');
+    var bpmSliderEl = document.getElementById('bpmSlider');
+    var beatRowEl = document.getElementById('beatRow');
+    var playBtnEl = document.getElementById('playBtn');
+    var beatsValueEl = document.getElementById('beatsValue');
+    var subdivisionGroupEl = document.getElementById('subdivisionGroup');
+    var volumeSliderEl = document.getElementById('volumeSlider');
+
+    function clampBpm(v) {
+        return Math.min(300, Math.max(30, v));
+    }
+
+    function setBpm(v) {
+        bpm = clampBpm(Math.round(v));
+        bpmNumberEl.textContent = bpm;
+        bpmSliderEl.value = bpm;
+    }
+
+    function renderBeatDots() {
+        beatRowEl.innerHTML = '';
+        for (var i = 0; i < beatsPerMeasure; i++) {
+            var dot = document.createElement('div');
+            dot.className = 'beat-dot' + (i === 0 ? ' accent' : '');
+            dot.dataset.beat = i;
+            beatRowEl.appendChild(dot);
+        }
+    }
+
+    function highlightBeat(beat) {
+        var dots = beatRowEl.children;
+        for (var i = 0; i < dots.length; i++) {
+            dots[i].classList.remove('active');
+        }
+        if (dots[beat]) {
+            dots[beat].classList.add('active');
+            setTimeout(function () {
+                dots[beat].classList.remove('active');
+            }, 100);
+        }
+    }
+
+    function ensureAudioContext() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function scheduleNote(beat, sub, time) {
+        var osc = audioCtx.createOscillator();
+        var gainNode = audioCtx.createGain();
+        var freq, gainValue;
+
+        if (sub === 0 && beat === 0) {
+            freq = 1600;
+            gainValue = volume;
+        } else if (sub === 0) {
+            freq = 1000;
+            gainValue = volume * 0.75;
+        } else {
+            freq = 700;
+            gainValue = volume * 0.35;
+        }
+
+        osc.frequency.value = freq;
+        gainNode.gain.setValueAtTime(gainValue, time);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        osc.start(time);
+        osc.stop(time + 0.05);
+
+        notesInQueue.push({ beat: beat, sub: sub, time: time });
+    }
+
+    function advanceNote() {
+        var secondsPerBeat = 60.0 / bpm;
+        var secondsPerSub = secondsPerBeat / subdivision;
+        nextNoteTime += secondsPerSub;
+
+        currentSub++;
+        if (currentSub >= subdivision) {
+            currentSub = 0;
+            currentBeat++;
+            if (currentBeat >= beatsPerMeasure) {
+                currentBeat = 0;
+            }
+        }
+    }
+
+    function scheduler() {
+        while (nextNoteTime < audioCtx.currentTime + scheduleAheadTime) {
+            scheduleNote(currentBeat, currentSub, nextNoteTime);
+            advanceNote();
+        }
+        timerID = setTimeout(scheduler, lookahead);
+    }
+
+    function drawLoop() {
+        if (!isPlaying) return;
+        var currentTime = audioCtx.currentTime;
+        while (notesInQueue.length && notesInQueue[0].time < currentTime) {
+            var note = notesInQueue.shift();
+            if (note.sub === 0) {
+                highlightBeat(note.beat);
+            }
+        }
+        requestAnimationFrame(drawLoop);
+    }
+
+    function requestWakeLock() {
+        if ('wakeLock' in navigator) {
+            navigator.wakeLock.request('screen').then(function (lock) {
+                wakeLock = lock;
+            }).catch(function () {});
+        }
+    }
+
+    function releaseWakeLock() {
+        if (wakeLock) {
+            wakeLock.release().catch(function () {});
+            wakeLock = null;
+        }
+    }
+
+    function start() {
+        ensureAudioContext();
+        isPlaying = true;
+        currentBeat = 0;
+        currentSub = 0;
+        notesInQueue = [];
+        nextNoteTime = audioCtx.currentTime + 0.05;
+        scheduler();
+        requestAnimationFrame(drawLoop);
+        requestWakeLock();
+        playBtnEl.textContent = '■';
+        playBtnEl.classList.add('playing');
+    }
+
+    function stop() {
+        isPlaying = false;
+        clearTimeout(timerID);
+        notesInQueue = [];
+        releaseWakeLock();
+        playBtnEl.textContent = '▶';
+        playBtnEl.classList.remove('playing');
+    }
+
+    playBtnEl.addEventListener('click', function () {
+        if (isPlaying) {
+            stop();
+        } else {
+            start();
+        }
+    });
+
+    document.getElementById('bpmMinus5').addEventListener('click', function () {
+        setBpm(bpm - 5);
+    });
+    document.getElementById('bpmPlus5').addEventListener('click', function () {
+        setBpm(bpm + 5);
+    });
+    bpmSliderEl.addEventListener('input', function (e) {
+        setBpm(parseInt(e.target.value, 10));
+    });
+
+    document.getElementById('beatsMinus').addEventListener('click', function () {
+        beatsPerMeasure = Math.max(1, beatsPerMeasure - 1);
+        beatsValueEl.textContent = beatsPerMeasure;
+        renderBeatDots();
+    });
+    document.getElementById('beatsPlus').addEventListener('click', function () {
+        beatsPerMeasure = Math.min(12, beatsPerMeasure + 1);
+        beatsValueEl.textContent = beatsPerMeasure;
+        renderBeatDots();
+    });
+
+    subdivisionGroupEl.addEventListener('click', function (e) {
+        var btn = e.target.closest('button');
+        if (!btn) return;
+        subdivision = parseInt(btn.dataset.value, 10);
+        var buttons = subdivisionGroupEl.querySelectorAll('button');
+        buttons.forEach(function (b) {
+            b.classList.toggle('selected', b === btn);
+        });
+    });
+
+    volumeSliderEl.addEventListener('input', function (e) {
+        volume = parseFloat(e.target.value);
+    });
+
+    // タップテンポ
+    var tapTimes = [];
+    document.getElementById('tapBtn').addEventListener('click', function () {
+        var now = performance.now();
+        if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000) {
+            tapTimes = [];
+        }
+        tapTimes.push(now);
+        if (tapTimes.length > 5) {
+            tapTimes.shift();
+        }
+        if (tapTimes.length >= 2) {
+            var intervals = [];
+            for (var i = 1; i < tapTimes.length; i++) {
+                intervals.push(tapTimes[i] - tapTimes[i - 1]);
+            }
+            var avg = intervals.reduce(function (a, b) { return a + b; }, 0) / intervals.length;
+            setBpm(60000 / avg);
+        }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && isPlaying) {
+            requestWakeLock();
+        }
+    });
+
+    renderBeatDots();
+    setBpm(120);
+})();
+</script>
+</body>
+</html>
